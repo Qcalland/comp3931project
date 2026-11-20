@@ -1,0 +1,149 @@
+classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
+
+    % Properties that correspond to underlying components
+    properties (Access = private, Transient, NonCopyable)
+
+        audioEmitter AudioEmitter = AudioEmitter.emp;
+
+        XButton                  matlab.ui.control.Button
+        BrowseButton             matlab.ui.control.Button
+        AudioFileEditField       matlab.ui.control.EditField
+        AudioFileEditFieldLabel  matlab.ui.control.Label
+        VolumeEditField          matlab.ui.control.NumericEditField
+        VolumeEditFieldLabel     matlab.ui.control.Label
+        YEditField               matlab.ui.control.NumericEditField
+        YEditFieldLabel          matlab.ui.control.Label
+        XEditField               matlab.ui.control.NumericEditField
+        XEditFieldLabel          matlab.ui.control.Label
+    end
+
+    % Callbacks that handle component events
+    methods (Access = private)
+
+        % Button pushed function: BrowseButton
+        function BrowseButtonPushed(comp, ~)
+            filePath = uigetfile();
+
+            comp.audioEmitter.filePath = filePath;
+        end
+
+        % Value changed function: AudioFileEditField
+        function AudioFileEditFieldValueChanged(comp, ~)
+            comp.audioEmitter.filePath = comp.AudioFileEditField.Value;
+            
+        end
+
+        % Value changed function: VolumeEditField
+        function VolumeEditFieldValueChanged(comp, ~)
+            comp.audioEmitter.volume = comp.VolumeEditField.Value;
+            
+        end
+
+        % Value changed function: YEditField
+        function YEditFieldValueChanged(comp, ~)
+            comp.audioEmitter.positionY = comp.YEditField.Value;
+            
+        end
+
+        % Value changed function: XEditField
+        function XEditFieldValueChanged(comp, ~)
+            comp.audioEmitter.positionX = comp.XEditField.Value;
+            
+        end
+
+        % Button pushed function: XButton
+        function XButtonPushed(comp, ~)
+            % TODO incorporate with the back end
+
+            delete(comp);
+        end
+    end
+
+    methods (Access = protected)
+        
+        % Code that executes when the value of a property is changed
+        function update(comp)
+            % Use this function to update the underlying components
+            
+            comp.AudioFileEditField.Value = comp.audioEmitter.filePath;
+            comp.VolumeEditField.Value = comp.audioEmitter.volume;
+            comp.XEditField.Value = comp.audioEmitter.positionX;
+            comp.YEditField.Value = comp.audioEmitter.positionY;
+
+        end
+
+        % Create the underlying components
+        function setup(comp)
+
+            comp.Position = [1 1 632 55];
+
+            % Create XEditFieldLabel
+            comp.XEditFieldLabel = uilabel(comp);
+            comp.XEditFieldLabel.HorizontalAlignment = 'center';
+            comp.XEditFieldLabel.Position = [16 29 25 22];
+            comp.XEditFieldLabel.Text = 'X';
+
+            % Create XEditField
+            comp.XEditField = uieditfield(comp, 'numeric');
+            comp.XEditField.ValueChangedFcn = matlab.apps.createCallbackFcn(comp, @XEditFieldValueChanged, true);
+            comp.XEditField.HorizontalAlignment = 'center';
+            comp.XEditField.Position = [10 8 38 22];
+
+            % Create YEditFieldLabel
+            comp.YEditFieldLabel = uilabel(comp);
+            comp.YEditFieldLabel.HorizontalAlignment = 'center';
+            comp.YEditFieldLabel.Position = [66 29 25 22];
+            comp.YEditFieldLabel.Text = 'Y';
+
+            % Create YEditField
+            comp.YEditField = uieditfield(comp, 'numeric');
+            comp.YEditField.ValueChangedFcn = matlab.apps.createCallbackFcn(comp, @YEditFieldValueChanged, true);
+            comp.YEditField.HorizontalAlignment = 'center';
+            comp.YEditField.Position = [60 8 38 22];
+
+            % Create VolumeEditFieldLabel
+            comp.VolumeEditFieldLabel = uilabel(comp);
+            comp.VolumeEditFieldLabel.HorizontalAlignment = 'right';
+            comp.VolumeEditFieldLabel.Position = [142 30 45 22];
+            comp.VolumeEditFieldLabel.Text = 'Volume';
+
+            % Create VolumeEditField
+            comp.VolumeEditField = uieditfield(comp, 'numeric');
+            comp.VolumeEditField.Limits = [0 Inf];
+            comp.VolumeEditField.ValueDisplayFormat = '%.2f';
+            comp.VolumeEditField.ValueChangedFcn = matlab.apps.createCallbackFcn(comp, @VolumeEditFieldValueChanged, true);
+            comp.VolumeEditField.Position = [110 9 100 22];
+            comp.VolumeEditField.Value = 1;
+
+            % Create AudioFileEditFieldLabel
+            comp.AudioFileEditFieldLabel = uilabel(comp);
+            comp.AudioFileEditFieldLabel.HorizontalAlignment = 'right';
+            comp.AudioFileEditFieldLabel.Position = [219 30 58 22];
+            comp.AudioFileEditFieldLabel.Text = 'Audio File';
+
+            % Create AudioFileEditField
+            comp.AudioFileEditField = uieditfield(comp, 'text');
+            comp.AudioFileEditField.ValueChangedFcn = matlab.apps.createCallbackFcn(comp, @AudioFileEditFieldValueChanged, true);
+            comp.AudioFileEditField.Position = [219 9 264 22];
+
+            % Create BrowseButton
+            comp.BrowseButton = uibutton(comp, 'push');
+            comp.BrowseButton.ButtonPushedFcn = matlab.apps.createCallbackFcn(comp, @BrowseButtonPushed, true);
+            comp.BrowseButton.Position = [496 8 67 22];
+            comp.BrowseButton.Text = 'Browse';
+
+            % Create XButton
+            comp.XButton = uibutton(comp, 'push');
+            comp.XButton.ButtonPushedFcn = matlab.apps.createCallbackFcn(comp, @XButtonPushed, true);
+            comp.XButton.Position = [577 8 45 22];
+            comp.XButton.Text = 'X';
+        end
+    end
+    methods (Access = public)
+        
+        function initializeAudioListener(comp, emitter)
+            comp.audioEmitter = emitter;
+        end
+
+    end    
+end
