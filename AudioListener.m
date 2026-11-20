@@ -1,5 +1,11 @@
 classdef AudioListener < handle
 
+    properties (Constant, Access = private)
+
+        DEFAULT_EAR_SPACING = 0.18
+
+    end
+
     properties(SetObservable)
     
         earSpacing (1, 1) double
@@ -21,8 +27,9 @@ classdef AudioListener < handle
             obj.centerPositionX = initialX;
             obj.centerPositionY = initialY;
             obj.headRotationRad = initialRotation;
+            obj.earSpacing = obj.DEFAULT_EAR_SPACING;
 
-            updateEarPositions();
+            obj.updateEarPositions();
 
         end
 
@@ -31,14 +38,14 @@ classdef AudioListener < handle
             halfSpacing = obj.earSpacing / 2;
             offsetX = halfSpacing * cos(obj.headRotationRad + pi / 2);
             offsetY = halfSpacing * sin(obj.headRotationRad + pi / 2);
-            obj.leftEarVirtualPositionX = obj.centerPositionX - offsetX;
-            obj.leftEarVirtualPositionY = obj.centerPositionY - offsetY;
-            obj.rightEarVirtualPositionX = obj.centerPositionX + offsetX;
-            obj.rightEarVirtualPositionY = obj.centerPositionY + offsetY;
+            obj.leftEarVirtualPositionX = obj.centerPositionX + offsetX;
+            obj.leftEarVirtualPositionY = obj.centerPositionY + offsetY;
+            obj.rightEarVirtualPositionX = obj.centerPositionX - offsetX;
+            obj.rightEarVirtualPositionY = obj.centerPositionY - offsetY;
 
         end
 
-        function output = getDistanceToAudioEmitter(emitter)
+        function output = getDistanceToAudioEmitter(obj, emitter)
             
             leftDistance = hypot(obj.leftEarVirtualPositionX - emitter.positionX, ...
                 obj.leftEarVirtualPositionY - emitter.positionY);
@@ -48,7 +55,7 @@ classdef AudioListener < handle
 
         end
 
-        function output = getAngleToAudioEmitter(emitter)
+        function output = getAngleToAudioEmitter(obj, emitter)
             
             deltaX = emitter.positionX - obj.centerPositionX;
             deltaY = emitter.positionY - obj.centerPositionY;

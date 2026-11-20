@@ -7,6 +7,7 @@ classdef AudioManager < handle
         FAR_SIDE_FACTOR = 0.1
         BACK_FACTOR = 0.4
         SIDE_ANGLE = pi / 2
+        AUDIO_CHANNEL_COUNT = 2
 
     end
 
@@ -28,16 +29,36 @@ classdef AudioManager < handle
 
             emitterCount = numel(obj.audioEmitters);
 
-            audioSignals = [0, 0];
+            audioSignals = zeros(1, obj.AUDIO_CHANNEL_COUNT);
 
             for emitterIndex = 1:emitterCount
 
                 currentEmitter = obj.audioEmitters(emitterIndex);
+                monoSignal = mean(currentEmitter.fileContents, 2);
+                volumeAdjustedSignal = monoSignal .* currentEmitter.volume;
+                attenuatedSignal = obj.attenuateAudio(currentEmitter, volumeAdjustedSignal);
+                delayedSignal = obj.generateDelayFilter(currentEmitter, attenuatedSignal);
+                crossfeedFactors = obj.getCrossfeedFactors(currentEmitter);
+                processedSignal = delayedSignal .* crossfeedFactors;
+                processedSignalLength = size(processedSignal, 1);
 
-                attenuatedSignal = obj.attenuateAudio(currentEmitter);
+                if size(audioSignals, 1) < processedSignalLength
 
-                %TODO
+                    audioSignals(end + 1:processedSignalLength, :) = 0;
+
+                end
+
+                audioSignals(1:processedSignalLength, :) = ...
+                    audioSignals(1:processedSignalLength, :) + processedSignal;
   
+            end
+
+            peakAmplitude = max(abs(audioSignals), [], "all");
+
+            if peakAmplitude > 0
+
+                audioSignals = audioSignals ./ peakAmplitude;
+
             end
 
             obj.audioOutput = audioSignals;
@@ -50,19 +71,30 @@ classdef AudioManager < handle
 
         end
 
-        function result = attenuateAudio(obj, emitter)
+        function result = attenuateAudio(obj, emitter, audioSignal)
 
             distance = obj.audioListener.getDistanceToAudioEmitter(emitter);
             attenuation = exp(-obj.attenuationRatePerMeter * distance);
-            result = emitter.audioSignal .* attenuation;
+            result = audioSignal .* attenuation;
 
         end
 
-        function result = generateDelayFilter(obj, emitter)
+        function result = generateDelayFilter(obj, emitter, audioSignal)
 
             distance = obj.audioListener.getDistanceToAudioEmitter(emitter);
             delaySamples = round(distance / obj.speedOfSound * obj.fs);
-            result = [zeros(delaySamples, 1); emitter.audioSignal(:)];
+            signalLength = size(audioSignal, 1);
+            outputLength = signalLength + max(delaySamples);
+            result = zeros(outputLength, obj.AUDIO_CHANNEL_COUNT);
+
+            for channelIndex = 1:obj.AUDIO_CHANNEL_COUNT
+
+                outputStartIndex = delaySamples(channelIndex) + 1;
+                outputEndIndex = outputStartIndex + signalLength - 1;
+                result(outputStartIndex:outputEndIndex, channelIndex) = ...
+                    audioSignal(:, channelIndex);
+
+            end
 
         end
 
