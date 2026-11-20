@@ -1,5 +1,15 @@
 classdef AudioManager < handle
 
+    properties (Constant, Access = private)
+
+        FRONT_FACTOR = 0.75
+        NEAR_SIDE_FACTOR = 1.0
+        FAR_SIDE_FACTOR = 0.1
+        BACK_FACTOR = 0.4
+        SIDE_ANGLE = pi / 2
+
+    end
+
     properties(SetObservable)
 
         audioListener (1, 1) AudioListener = AudioListener(0, 0, 0)
@@ -58,7 +68,40 @@ classdef AudioManager < handle
 
         function result = getCrossfeedFactors(obj, emitter)
 
-            listenerAngle = obj.audioListener.getAngleToAudioEmitter(emiller);
+            listenerAngle = obj.audioListener.getAngleToAudioEmitter(emitter);
+            angleMagnitude = abs(listenerAngle);
+
+            if angleMagnitude <= obj.SIDE_ANGLE
+
+                interpolationFactor = angleMagnitude / obj.SIDE_ANGLE;
+                nearFactor = obj.FRONT_FACTOR ...
+                    + (obj.NEAR_SIDE_FACTOR - obj.FRONT_FACTOR) * interpolationFactor;
+                farFactor = obj.FRONT_FACTOR ...
+                    + (obj.FAR_SIDE_FACTOR - obj.FRONT_FACTOR) * interpolationFactor;
+
+            else
+
+                interpolationFactor = (angleMagnitude - obj.SIDE_ANGLE) / obj.SIDE_ANGLE;
+                nearFactor = obj.NEAR_SIDE_FACTOR ...
+                    + (obj.BACK_FACTOR - obj.NEAR_SIDE_FACTOR) * interpolationFactor;
+                farFactor = obj.FAR_SIDE_FACTOR ...
+                    + (obj.BACK_FACTOR - obj.FAR_SIDE_FACTOR) * interpolationFactor;
+
+            end
+
+            if listenerAngle > 0
+
+                result = [nearFactor, farFactor];
+
+            elseif listenerAngle < 0
+
+                result = [farFactor, nearFactor];
+
+            else
+
+                result = [nearFactor, nearFactor];
+
+            end
 
         end
 
