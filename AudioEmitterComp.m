@@ -7,6 +7,7 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
         audioManager AudioManager
         AudioEmitterListeners event.proplistener
         AudioEmitterRemovedFcn = []
+        AudioEmitterUpdatedFcn = []
 
         XButton                  matlab.ui.control.Button
         BrowseButton             matlab.ui.control.Button
@@ -26,39 +27,56 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
 
         % Button pushed function: BrowseButton
         function BrowseButtonPushed(comp, ~)
-            [fileName, filePath] = uigetfile();
+            [fileName, filePath] = uigetfile( ...
+                {'*.wav;*.mp3;*.m4a;*.flac;*.ogg', 'Audio Files'}, ...
+                'Select an Audio File');
 
-            comp.audioEmitter.fileName = fileName;
-            comp.audioEmitter.filePath = filePath;
+            if isequal(fileName, 0)
+
+                return;
+
+            end
+
+            comp.selectAudioFile(fileName, filePath);
         end
 
         % Value changed function: AudioFileEditField
         function AudioFileEditFieldValueChanged(comp, ~)
-            comp.audioEmitter.filePath = comp.AudioFileEditField.Value;
-            
+            [filePath, fileName, fileExtension] = fileparts( ...
+                comp.AudioFileEditField.Value);
+            comp.selectAudioFile( ...
+                string(fileName) + string(fileExtension), filePath);
         end
 
         % Value changed function: VolumeEditField
         function VolumeEditFieldValueChanged(comp, ~)
             comp.audioEmitter.volume = comp.VolumeEditField.Value;
-            
+            comp.notifyAudioEmitterUpdated();
         end
 
         % Value changed function: YEditField
         function YEditFieldValueChanged(comp, ~)
             comp.audioEmitter.positionY = comp.YEditField.Value;
-            
+            comp.notifyAudioEmitterUpdated();
         end
 
         % Value changed function: XEditField
         function XEditFieldValueChanged(comp, ~)
             comp.audioEmitter.positionX = comp.XEditField.Value;
-            
+            comp.notifyAudioEmitterUpdated();
         end
 
         % Button pushed function: XButton
         function XButtonPushed(comp, ~)
             comp.removeAudioEmitter();
+        end
+
+        function notifyAudioEmitterUpdated(comp)
+            if ~isempty(comp.AudioEmitterUpdatedFcn)
+
+                comp.AudioEmitterUpdatedFcn();
+
+            end
         end
     end
 
@@ -79,7 +97,8 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
 
             else
 
-                comp.AudioFileEditField.Value = comp.audioEmitter.filePath + comp.audioEmitter.fileName;
+                comp.AudioFileEditField.Value = fullfile( ...
+                    comp.audioEmitter.filePath, comp.audioEmitter.fileName);
                 comp.VolumeEditField.Value = comp.audioEmitter.volume;
                 comp.XEditField.Value = comp.audioEmitter.positionX;
                 comp.YEditField.Value = comp.audioEmitter.positionY;
@@ -156,16 +175,26 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
     end
     methods (Access = public)
         
-        function initializeAudioEmitter(comp, emitter, audioManager, removedCallback)
+        function initializeAudioEmitter( ...
+                comp, emitter, audioManager, removedCallback, updatedCallback)
             comp.audioEmitter = emitter;
             comp.audioManager = audioManager;
             comp.AudioEmitterRemovedFcn = removedCallback;
+            comp.AudioEmitterUpdatedFcn = updatedCallback;
             comp.attachListeners();
             comp.update();
         end
 
         function result = getAudioEmitterArrayIndex(comp)
             result = comp.audioEmitter.arrayIndex;
+        end
+
+        function selectAudioFile(comp, fileName, filePath)
+            comp.audioEmitter.fileName = string(fileName);
+            comp.audioEmitter.filePath = string(filePath);
+            comp.audioEmitter.getAudioData();
+            comp.update();
+            comp.notifyAudioEmitterUpdated();
         end
 
         function removeAudioEmitter(comp)

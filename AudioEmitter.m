@@ -24,7 +24,7 @@ classdef AudioEmitter < handle
 
         function getAudioData(obj)
             
-            [x, fs] = audioread(obj.filePath + obj.fileName);
+            [x, fs] = audioread(fullfile(obj.filePath, obj.fileName));
 
             obj.fileContents = x;
             obj.sampleRate = fs;

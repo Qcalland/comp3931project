@@ -25,11 +25,19 @@ classdef projectMain < matlab.apps.AppBase
 
         % Button pushed function: SimulateButton
         function SimulateButtonPushed(app, ~)
+            app.PlayButton.Enable = "off";
             app.audioManager.calculateAudioSignals();
+            app.PlayButton.Enable = "on";
         end
 
         % Button pushed function: PlayButton
         function PlayButtonPushed(app, ~)
+            if strcmp(app.PlayButton.Enable, "off")
+
+                return;
+
+            end
+
             app.audioManager.playSound();
         end
 
@@ -38,11 +46,13 @@ classdef projectMain < matlab.apps.AppBase
             app.audioManager.audioListener.headRotationRad = ...
                 app.HeadRotationEditField.Value;
             app.audioManager.audioListener.updateEarPositions();
+            app.AudioConfigurationChanged();
         end
 
         % Value changed function: SpeedofSoundEditField
         function SpeedofSoundEditFieldValueChanged(app, ~)
             app.audioManager.speedOfSound = app.SpeedofSoundEditField.Value;
+            app.AudioConfigurationChanged();
         end
 
         % Button pushed function: AddEmitterButton
@@ -56,11 +66,15 @@ classdef projectMain < matlab.apps.AppBase
             end
 
             newAudioEmitterComponent = AudioEmitterComp(app.EmitterGrid);
+            newAudioEmitterComponent.Layout.Row = double(newAudioEmitter.arrayIndex);
+            newAudioEmitterComponent.Layout.Column = 1;
             newAudioEmitterComponent.initializeAudioEmitter( ...
                 newAudioEmitter, ...
                 app.audioManager, ...
-                @()app.AudioEmitterComponentRemoved());
+                @()app.AudioEmitterComponentRemoved(), ...
+                @()app.AudioConfigurationChanged());
             app.AudioEmitterComponentAdded();
+            app.AudioConfigurationChanged();
 
             if numel(app.audioManager.audioEmitters) >= AudioManager.MAX_AUDIO_EMITTER_COUNT
 
@@ -73,6 +87,11 @@ classdef projectMain < matlab.apps.AppBase
         function AudioEmitterComponentRemoved(app)
             app.AudioEmitterComponentAdded();
             app.AddEmitterButton.Enable = "on";
+            app.AudioConfigurationChanged();
+        end
+
+        function AudioConfigurationChanged(app)
+            app.PlayButton.Enable = "off";
         end
 
         function AudioEmitterComponentAdded(app)
@@ -178,6 +197,7 @@ classdef projectMain < matlab.apps.AppBase
             app.PlayButton.ButtonPushedFcn = createCallbackFcn(app, @PlayButtonPushed, true);
             app.PlayButton.Position = [124 39 100 22];
             app.PlayButton.Text = 'Play';
+            app.PlayButton.Enable = 'off';
 
             % Show the figure after all components are created
             app.UIFigure.Visible = 'on';
