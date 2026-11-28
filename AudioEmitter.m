@@ -10,6 +10,7 @@ classdef AudioEmitter < handle
         fileName (1, 1) string
         fileContents double
         sampleRate (1, 1) double
+        arrayIndex (1, 1) int8
     end
 
     methods
@@ -21,7 +22,7 @@ classdef AudioEmitter < handle
 
         end
 
-        function getAudioData(obj, fs)
+        function getAudioData(obj)
             
             [x, fs] = audioread(obj.filePath + obj.fileName);
 

@@ -1,0 +1,177 @@
+classdef projectMain < matlab.apps.AppBase
+
+    % Properties that correspond to app components
+    properties (Access = public)
+
+        audioManager (1, 1) AudioManager
+
+        UIFigure                    matlab.ui.Figure
+        SimulationPanel             matlab.ui.container.Panel
+        PlayButton                  matlab.ui.control.Button
+        SimulateButton              matlab.ui.control.Button
+        HeadRotationEditField       matlab.ui.control.NumericEditField
+        HeadRotationEditFieldLabel  matlab.ui.control.Label
+        SpeedofSoundEditField       matlab.ui.control.NumericEditField
+        SpeedofSoundEditFieldLabel  matlab.ui.control.Label
+        AddEmitterButton            matlab.ui.control.Button
+        AudioEmittersPanel          matlab.ui.container.Panel
+        GridLayout                  matlab.ui.container.GridLayout
+        EmitterGrid                 matlab.ui.container.GridLayout
+        AudioEmitterComp_2          AudioEmitterComp
+        AudioEmitterComp            AudioEmitterComp
+        UIAxes                      matlab.ui.control.UIAxes
+    end
+
+    % Callbacks that handle component events
+    methods (Access = private)
+
+        % Button pushed function: SimulateButton
+        function SimulateButtonPushed(app, event)
+            
+        end
+
+        % Button pushed function: PlayButton
+        function PlayButtonPushed(app, event)
+            
+        end
+
+        % Value changed function: HeadRotationEditField
+        function HeadRotationEditFieldValueChanged(app, event)
+            value = app.HeadRotationEditField.Value;
+            
+        end
+
+        % Value changed function: SpeedofSoundEditField
+        function SpeedofSoundEditFieldValueChanged(app, event)
+            value = app.SpeedofSoundEditField.Value;
+            
+        end
+
+        % Button pushed function: AddEmitterButton
+        function AddEmitterButtonPushed(app, event)
+            
+        end
+    end
+
+    % Component initialization
+    methods (Access = private)
+
+        % Create UIFigure and components
+        function createComponents(app)
+
+            % Create UIFigure and hide until all components are created
+            app.UIFigure = uifigure('Visible', 'off');
+            app.UIFigure.Position = [100 100 923 637];
+            app.UIFigure.Name = 'MATLAB App';
+
+            % Create UIAxes
+            app.UIAxes = uiaxes(app.UIFigure);
+            title(app.UIAxes, 'Title')
+            xlabel(app.UIAxes, 'X')
+            ylabel(app.UIAxes, 'Y')
+            zlabel(app.UIAxes, 'Z')
+            app.UIAxes.Position = [1 161 921 477];
+
+            % Create AudioEmittersPanel
+            app.AudioEmittersPanel = uipanel(app.UIFigure);
+            app.AudioEmittersPanel.Title = 'Audio Emitters';
+            app.AudioEmittersPanel.Scrollable = 'on';
+            app.AudioEmittersPanel.Position = [2 58 682 104];
+
+            % Create GridLayout
+            app.GridLayout = uigridlayout(app.AudioEmittersPanel);
+            app.GridLayout.ColumnWidth = {'1x'};
+
+            % Create EmitterGrid
+            app.EmitterGrid = uigridlayout(app.GridLayout);
+            app.EmitterGrid.ColumnWidth = {'1x'};
+            app.EmitterGrid.RowHeight = {50, 50, 50, 50, 50};
+            app.EmitterGrid.Layout.Row = [1 2];
+            app.EmitterGrid.Layout.Column = 1;
+            app.EmitterGrid.Scrollable = 'on';
+
+            % Create AudioEmitterComp
+            app.AudioEmitterComp = AudioEmitterComp(app.EmitterGrid);
+            app.AudioEmitterComp.Layout.Row = 1;
+            app.AudioEmitterComp.Layout.Column = 1;
+
+            % Create AudioEmitterComp_2
+            app.AudioEmitterComp_2 = AudioEmitterComp(app.EmitterGrid);
+            app.AudioEmitterComp_2.Layout.Row = 2;
+            app.AudioEmitterComp_2.Layout.Column = 1;
+
+            % Create AddEmitterButton
+            app.AddEmitterButton = uibutton(app.UIFigure, 'push');
+            app.AddEmitterButton.ButtonPushedFcn = createCallbackFcn(app, @AddEmitterButtonPushed, true);
+            app.AddEmitterButton.Position = [8 11 666 41];
+            app.AddEmitterButton.Text = 'Add Emitter';
+
+            % Create SimulationPanel
+            app.SimulationPanel = uipanel(app.UIFigure);
+            app.SimulationPanel.Title = 'Simulation';
+            app.SimulationPanel.Position = [684 1 238 161];
+
+            % Create SpeedofSoundEditFieldLabel
+            app.SpeedofSoundEditFieldLabel = uilabel(app.SimulationPanel);
+            app.SpeedofSoundEditFieldLabel.HorizontalAlignment = 'right';
+            app.SpeedofSoundEditFieldLabel.Position = [15 109 91 22];
+            app.SpeedofSoundEditFieldLabel.Text = 'Speed of Sound';
+
+            % Create SpeedofSoundEditField
+            app.SpeedofSoundEditField = uieditfield(app.SimulationPanel, 'numeric');
+            app.SpeedofSoundEditField.ValueChangedFcn = createCallbackFcn(app, @SpeedofSoundEditFieldValueChanged, true);
+            app.SpeedofSoundEditField.Position = [121 109 100 22];
+
+            % Create HeadRotationEditFieldLabel
+            app.HeadRotationEditFieldLabel = uilabel(app.SimulationPanel);
+            app.HeadRotationEditFieldLabel.HorizontalAlignment = 'right';
+            app.HeadRotationEditFieldLabel.Position = [15 76 82 22];
+            app.HeadRotationEditFieldLabel.Text = 'Head Rotation';
+
+            % Create HeadRotationEditField
+            app.HeadRotationEditField = uieditfield(app.SimulationPanel, 'numeric');
+            app.HeadRotationEditField.ValueChangedFcn = createCallbackFcn(app, @HeadRotationEditFieldValueChanged, true);
+            app.HeadRotationEditField.Position = [121 76 100 22];
+
+            % Create SimulateButton
+            app.SimulateButton = uibutton(app.SimulationPanel, 'push');
+            app.SimulateButton.ButtonPushedFcn = createCallbackFcn(app, @SimulateButtonPushed, true);
+            app.SimulateButton.Position = [15 39 100 22];
+            app.SimulateButton.Text = 'Simulate';
+
+            % Create PlayButton
+            app.PlayButton = uibutton(app.SimulationPanel, 'push');
+            app.PlayButton.ButtonPushedFcn = createCallbackFcn(app, @PlayButtonPushed, true);
+            app.PlayButton.Position = [124 39 100 22];
+            app.PlayButton.Text = 'Play';
+
+            % Show the figure after all components are created
+            app.UIFigure.Visible = 'on';
+        end
+    end
+
+    % App creation and deletion
+    methods (Access = public)
+
+        % Construct app
+        function app = projectMain
+
+            % Create UIFigure and components
+            createComponents(app)
+
+            % Register the app with App Designer
+            registerApp(app, app.UIFigure)
+
+            if nargout == 0
+                clear app
+            end
+        end
+
+        % Code that executes before app deletion
+        function delete(app)
+
+            % Delete UIFigure when app is deleted
+            delete(app.UIFigure)
+        end
+    end
+end

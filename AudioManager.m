@@ -16,7 +16,7 @@ classdef AudioManager < handle
         audioListener (1, 1) AudioListener = AudioListener(0, 0, 0)
         fs (1, 1) double = 44100
         speedOfSound (1, 1) double = 343
-        audioEmitters AudioEmitter
+        audioEmitters AudioEmitter = AudioEmitter.Empty()
         attenuationRatePerMeter (1, 1) double
         
         audioOutput double
@@ -133,6 +133,46 @@ classdef AudioManager < handle
 
                 result = [nearFactor, nearFactor];
 
+            end
+
+        end
+
+        function result = addAudioEmitter(obj)
+
+            emitter = AudioEmitter(0, 1, 1.0);
+
+            if  (length(obj.audioEmitters) >= 5)
+
+                return;
+
+            end
+
+            obj.emitters(end + 1) = emitter;
+
+            emitter.arrayIndex = length(obj.emitters);
+
+            result = emitter;
+
+        end
+
+        function removeAudioEmitter(obj, index)
+
+            obj.audioEmitters(index) = AudioEmitter.Empty();
+
+            for index = index:5
+
+                if (index ==  5)
+
+                    obj.audioEmitters(index) = AudioEmitter.Empty();
+
+                else    
+                    
+                    obj.audioEmitters(index) = obj.audioEmitters(index + 1);
+
+                    obj.audioEmitters.arrayIndex = index;
+
+                end
+                
             end
 
         end
