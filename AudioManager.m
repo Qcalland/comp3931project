@@ -1,5 +1,11 @@
 classdef AudioManager < handle
 
+    properties (Constant)
+
+        MAX_AUDIO_EMITTER_COUNT = 5
+
+    end
+
     properties (Constant, Access = private)
 
         FRONT_FACTOR = 0.75
@@ -16,7 +22,7 @@ classdef AudioManager < handle
         audioListener (1, 1) AudioListener = AudioListener(0, 0, 0)
         fs (1, 1) double = 44100
         speedOfSound (1, 1) double = 343
-        audioEmitters AudioEmitter = AudioEmitter.Empty()
+        audioEmitters AudioEmitter = AudioEmitter.empty()
         attenuationRatePerMeter (1, 1) double
         
         audioOutput double
@@ -139,40 +145,29 @@ classdef AudioManager < handle
 
         function result = addAudioEmitter(obj)
 
-            emitter = AudioEmitter(0, 1, 1.0);
+            result = AudioEmitter.empty();
 
-            if  (length(obj.audioEmitters) >= 5)
+            if numel(obj.audioEmitters) >= obj.MAX_AUDIO_EMITTER_COUNT
 
                 return;
 
             end
 
-            obj.emitters(end + 1) = emitter;
+            result = AudioEmitter(0, 1, 1.0);
+            obj.audioEmitters(end + 1) = result;
 
-            emitter.arrayIndex = length(obj.emitters);
-
-            result = emitter;
+            result.arrayIndex = numel(obj.audioEmitters);
 
         end
 
         function removeAudioEmitter(obj, index)
 
-            obj.audioEmitters(index) = AudioEmitter.Empty();
+            obj.audioEmitters(index) = [];
 
-            for index = index:5
+            for emitterIndex = index:numel(obj.audioEmitters)
 
-                if (index ==  5)
+                obj.audioEmitters(emitterIndex).arrayIndex = emitterIndex;
 
-                    obj.audioEmitters(index) = AudioEmitter.Empty();
-
-                else    
-                    
-                    obj.audioEmitters(index) = obj.audioEmitters(index + 1);
-
-                    obj.audioEmitters.arrayIndex = index;
-
-                end
-                
             end
 
         end

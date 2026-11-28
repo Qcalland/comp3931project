@@ -4,7 +4,9 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
     properties (Access = private, Transient, NonCopyable)
 
         audioEmitter AudioEmitter = AudioEmitter.empty();
+        audioManager AudioManager
         AudioEmitterListeners event.proplistener
+        AudioEmitterRemovedFcn = []
 
         XButton                  matlab.ui.control.Button
         BrowseButton             matlab.ui.control.Button
@@ -56,9 +58,7 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
 
         % Button pushed function: XButton
         function XButtonPushed(comp, ~)
-            % TODO incorporate with the back end
-
-            delete(comp);
+            comp.removeAudioEmitter();
         end
     end
 
@@ -156,9 +156,36 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
     end
     methods (Access = public)
         
-        function initializeAudioListener(comp, emitter)
+        function initializeAudioEmitter(comp, emitter, audioManager, removedCallback)
             comp.audioEmitter = emitter;
+            comp.audioManager = audioManager;
+            comp.AudioEmitterRemovedFcn = removedCallback;
             comp.attachListeners();
+            comp.update();
+        end
+
+        function result = getAudioEmitterArrayIndex(comp)
+            result = comp.audioEmitter.arrayIndex;
+        end
+
+        function removeAudioEmitter(comp)
+            emitter = comp.audioEmitter;
+            emitterIndex = emitter.arrayIndex;
+            removedCallback = comp.AudioEmitterRemovedFcn;
+
+            comp.audioManager.removeAudioEmitter(emitterIndex);
+            delete(comp.AudioEmitterListeners);
+            comp.audioEmitter = AudioEmitter.empty();
+            delete(emitter);
+
+            delete(comp);
+
+            if ~isempty(removedCallback)
+
+                removedCallback();
+
+            end
+
         end
 
     end    
