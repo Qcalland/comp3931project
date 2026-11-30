@@ -19,17 +19,31 @@ classdef AudioManager < handle
 
     properties(SetObservable)
 
-        audioListener (1, 1) AudioListener = AudioListener(0, 0, 0)
+        audioListener (1, 1) AudioListener = AudioListener(0, 0, pi / 2)
         fs (1, 1) double = 44100
         speedOfSound (1, 1) double = 343
         audioEmitters AudioEmitter = AudioEmitter.empty()
-        attenuationRatePerMeter (1, 1) double
+        attenuationRatePerMeter (1, 1) double {mustBeNonnegative} = 0
         
         audioOutput double
 
     end
 
     methods
+
+        function obj = AudioManager()
+
+            obj.resetAudioEmitters();
+
+        end
+
+        function resetAudioEmitters(obj)
+
+            initialAudioEmitter = AudioEmitter(0, 5, 1.0);
+            initialAudioEmitter.arrayIndex = 1;
+            obj.audioEmitters = initialAudioEmitter;
+
+        end
 
         function calculateAudioSignals(obj)
 
@@ -153,7 +167,7 @@ classdef AudioManager < handle
 
             end
 
-            result = AudioEmitter(0, 1, 1.0);
+            result = AudioEmitter(0, 0, 1.0);
             obj.audioEmitters(end + 1) = result;
 
             result.arrayIndex = numel(obj.audioEmitters);

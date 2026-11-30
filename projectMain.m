@@ -11,13 +11,17 @@ classdef projectMain < matlab.apps.AppBase
         SimulateButton              matlab.ui.control.Button
         HeadRotationEditField       matlab.ui.control.NumericEditField
         HeadRotationEditFieldLabel  matlab.ui.control.Label
+        AttenuationRateEditField       matlab.ui.control.NumericEditField
+        AttenuationRateEditFieldLabel  matlab.ui.control.Label
         SpeedofSoundEditField       matlab.ui.control.NumericEditField
         SpeedofSoundEditFieldLabel  matlab.ui.control.Label
         AddEmitterButton            matlab.ui.control.Button
         AudioEmittersPanel          matlab.ui.container.Panel
         GridLayout                  matlab.ui.container.GridLayout
         EmitterGrid                 matlab.ui.container.GridLayout
-        UIAxes                      matlab.ui.control.UIAxes
+        PositionsPanel              matlab.ui.container.Panel
+        PositionsGrid               matlab.ui.container.GridLayout
+        PositionsChart             AudioMapChart
     end
 
     % Callbacks that handle component events
@@ -44,7 +48,7 @@ classdef projectMain < matlab.apps.AppBase
         % Value changed function: HeadRotationEditField
         function HeadRotationEditFieldValueChanged(app, ~)
             app.audioManager.audioListener.headRotationRad = ...
-                app.HeadRotationEditField.Value;
+                deg2rad(app.HeadRotationEditField.Value);
             app.audioManager.audioListener.updateEarPositions();
             app.AudioConfigurationChanged();
         end
@@ -55,8 +59,15 @@ classdef projectMain < matlab.apps.AppBase
             app.AudioConfigurationChanged();
         end
 
+        % Value changed function: AttenuationRateEditField
+        function AttenuationRateEditFieldValueChanged(app, ~)
+            app.audioManager.attenuationRatePerMeter = ...
+                app.AttenuationRateEditField.Value;
+            app.AudioConfigurationChanged();
+        end
+
         % Button pushed function: AddEmitterButton
-        function AddEmitterButtonPushed(app, event)
+        function AddEmitterButtonPushed(app, ~)
             newAudioEmitter = app.audioManager.addAudioEmitter();
 
             if isempty(newAudioEmitter)
@@ -65,15 +76,7 @@ classdef projectMain < matlab.apps.AppBase
 
             end
 
-            newAudioEmitterComponent = AudioEmitterComp(app.EmitterGrid);
-            newAudioEmitterComponent.Layout.Row = double(newAudioEmitter.arrayIndex);
-            newAudioEmitterComponent.Layout.Column = 1;
-            newAudioEmitterComponent.initializeAudioEmitter( ...
-                newAudioEmitter, ...
-                app.audioManager, ...
-                @()app.AudioEmitterComponentRemoved(), ...
-                @()app.AudioConfigurationChanged());
-            app.AudioEmitterComponentAdded();
+            app.createAudioEmitterComponent(newAudioEmitter);
             app.AudioConfigurationChanged();
 
             if numel(app.audioManager.audioEmitters) >= AudioManager.MAX_AUDIO_EMITTER_COUNT
@@ -81,6 +84,20 @@ classdef projectMain < matlab.apps.AppBase
                 app.AddEmitterButton.Enable = "off";
 
             end
+
+        end
+
+        function createAudioEmitterComponent(app, audioEmitter)
+
+            newAudioEmitterComponent = AudioEmitterComp(app.EmitterGrid);
+            newAudioEmitterComponent.Layout.Row = double(audioEmitter.arrayIndex);
+            newAudioEmitterComponent.Layout.Column = 1;
+            newAudioEmitterComponent.initializeAudioEmitter( ...
+                audioEmitter, ...
+                app.audioManager, ...
+                @()app.AudioEmitterComponentRemoved(), ...
+                @()app.AudioConfigurationChanged());
+            app.AudioEmitterComponentAdded();
 
         end
 
@@ -92,6 +109,7 @@ classdef projectMain < matlab.apps.AppBase
 
         function AudioConfigurationChanged(app)
             app.PlayButton.Enable = "off";
+            app.PositionsChart.refresh();
         end
 
         function AudioEmitterComponentAdded(app)
@@ -120,16 +138,26 @@ classdef projectMain < matlab.apps.AppBase
 
             % Create UIFigure and hide until all components are created
             app.UIFigure = uifigure('Visible', 'off');
-            app.UIFigure.Position = [100 100 923 637];
+            app.UIFigure.Position = [100 100 953 637];
             app.UIFigure.Name = 'MATLAB App';
 
-            % Create UIAxes
-            app.UIAxes = uiaxes(app.UIFigure);
-            title(app.UIAxes, 'Title')
-            xlabel(app.UIAxes, 'X')
-            ylabel(app.UIAxes, 'Y')
-            zlabel(app.UIAxes, 'Z')
-            app.UIAxes.Position = [1 161 921 477];
+            % Create PositionsPanel
+            app.PositionsPanel = uipanel(app.UIFigure);
+            app.PositionsPanel.Title = 'Positions';
+            app.PositionsPanel.Position = [2 163 682 473];
+
+            % Create PositionsGrid
+            app.PositionsGrid = uigridlayout(app.PositionsPanel);
+            app.PositionsGrid.ColumnWidth = {'1x'};
+            app.PositionsGrid.RowHeight = {'1x'};
+            app.PositionsGrid.Padding = [0 0 0 0];
+
+            % Create PositionsChart
+            app.PositionsChart = AudioMapChart( ...
+                "Parent", app.PositionsGrid, ...
+                "AudioManager", app.audioManager);
+            app.PositionsChart.Layout.Row = 1;
+            app.PositionsChart.Layout.Column = 1;
 
             % Create AudioEmittersPanel
             app.AudioEmittersPanel = uipanel(app.UIFigure);
@@ -155,47 +183,69 @@ classdef projectMain < matlab.apps.AppBase
             app.AddEmitterButton.ButtonPushedFcn = createCallbackFcn(app, @AddEmitterButtonPushed, true);
             app.AddEmitterButton.Position = [8 11 666 41];
             app.AddEmitterButton.Text = 'Add Emitter';
+            app.createAudioEmitterComponent(app.audioManager.audioEmitters(1));
 
             % Create SimulationPanel
             app.SimulationPanel = uipanel(app.UIFigure);
             app.SimulationPanel.Title = 'Simulation';
-            app.SimulationPanel.Position = [684 1 238 161];
+            app.SimulationPanel.Position = [684 1 268 636];
+
+            % Create AttenuationRateEditFieldLabel
+            app.AttenuationRateEditFieldLabel = uilabel(app.SimulationPanel);
+            app.AttenuationRateEditFieldLabel.HorizontalAlignment = 'right';
+            app.AttenuationRateEditFieldLabel.Position = [5 584 170 22];
+            app.AttenuationRateEditFieldLabel.Text = ...
+                'Attenuation Rate (per meter)';
+
+            % Create AttenuationRateEditField
+            app.AttenuationRateEditField = uieditfield( ...
+                app.SimulationPanel, ...
+                'numeric');
+            app.AttenuationRateEditField.ValueChangedFcn = ...
+                createCallbackFcn( ...
+                    app, ...
+                    @AttenuationRateEditFieldValueChanged, ...
+                    true);
+            app.AttenuationRateEditField.Limits = [0 Inf];
+            app.AttenuationRateEditField.Position = [181 584 73 22];
+            app.AttenuationRateEditField.Value = ...
+                app.audioManager.attenuationRatePerMeter;
 
             % Create SpeedofSoundEditFieldLabel
             app.SpeedofSoundEditFieldLabel = uilabel(app.SimulationPanel);
             app.SpeedofSoundEditFieldLabel.HorizontalAlignment = 'right';
-            app.SpeedofSoundEditFieldLabel.Position = [15 109 91 22];
+            app.SpeedofSoundEditFieldLabel.Position = [10 551 135 22];
             app.SpeedofSoundEditFieldLabel.Text = 'Speed of Sound (m/s)';
 
             % Create SpeedofSoundEditField
             app.SpeedofSoundEditField = uieditfield(app.SimulationPanel, 'numeric');
             app.SpeedofSoundEditField.ValueChangedFcn = createCallbackFcn(app, @SpeedofSoundEditFieldValueChanged, true);
-            app.SpeedofSoundEditField.Position = [121 109 100 22];
+            app.SpeedofSoundEditField.Position = [151 551 103 22];
             app.SpeedofSoundEditField.Value = app.audioManager.speedOfSound;
 
             % Create HeadRotationEditFieldLabel
             app.HeadRotationEditFieldLabel = uilabel(app.SimulationPanel);
             app.HeadRotationEditFieldLabel.HorizontalAlignment = 'right';
-            app.HeadRotationEditFieldLabel.Position = [15 76 82 22];
+            app.HeadRotationEditFieldLabel.Position = [10 518 135 22];
             app.HeadRotationEditFieldLabel.Text = 'Head Rotation (deg)';
 
             % Create HeadRotationEditField
             app.HeadRotationEditField = uieditfield(app.SimulationPanel, 'numeric');
             app.HeadRotationEditField.ValueChangedFcn = createCallbackFcn(app, @HeadRotationEditFieldValueChanged, true);
-            app.HeadRotationEditField.Position = [121 76 100 22];
+            app.HeadRotationEditField.Position = [151 518 103 22];
             app.HeadRotationEditField.Value = ...
-                app.audioManager.audioListener.headRotationRad;
+                rad2deg(app.audioManager.audioListener.headRotationRad);
 
             % Create SimulateButton
             app.SimulateButton = uibutton(app.SimulationPanel, 'push');
             app.SimulateButton.ButtonPushedFcn = createCallbackFcn(app, @SimulateButtonPushed, true);
-            app.SimulateButton.Position = [15 39 100 22];
+            app.SimulateButton.Position = [15 481 100 22];
             app.SimulateButton.Text = 'Simulate';
 
             % Create PlayButton
             app.PlayButton = uibutton(app.SimulationPanel, 'push');
             app.PlayButton.ButtonPushedFcn = createCallbackFcn(app, @PlayButtonPushed, true);
-            app.PlayButton.Position = [124 39 100 22];
+            app.PlayButton.Position = [124 481 130 22];
             app.PlayButton.Text = 'Play';
             app.PlayButton.Enable = 'off';
 
@@ -210,6 +260,8 @@ classdef projectMain < matlab.apps.AppBase
         % Construct app
         function app = projectMain
 
+            app.audioManager = AudioManager();
+
             % Create UIFigure and components
             createComponents(app)
 
@@ -223,6 +275,8 @@ classdef projectMain < matlab.apps.AppBase
 
         % Code that executes before app deletion
         function delete(app)
+
+            app.audioManager.resetAudioEmitters();
 
             % Delete UIFigure when app is deleted
             delete(app.UIFigure)
