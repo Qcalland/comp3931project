@@ -28,8 +28,8 @@ classdef projectMain < matlab.apps.AppBase
         SinusoidalOffsetEditFieldLabel matlab.ui.control.Label
         SinusoidalPhaseShiftEditField matlab.ui.control.NumericEditField
         SinusoidalPhaseShiftEditFieldLabel matlab.ui.control.Label
-        SinusoidalSecondsPerCycleEditField matlab.ui.control.NumericEditField
-        SinusoidalSecondsPerCycleEditFieldLabel matlab.ui.control.Label
+        SinusoidalPeriodEditField   matlab.ui.control.NumericEditField
+        SinusoidalPeriodEditFieldLabel matlab.ui.control.Label
         AttenuationRateEditField       matlab.ui.control.NumericEditField
         AttenuationRateEditFieldLabel  matlab.ui.control.Label
         SpeedofSoundEditField       matlab.ui.control.NumericEditField
@@ -49,6 +49,7 @@ classdef projectMain < matlab.apps.AppBase
         % Button pushed function: SimulateButton
         function SimulateButtonPushed(app, ~)
             app.PlayButton.Enable = "off";
+            app.updatePreviewFrame(0);
             app.audioManager.calculateAudioSignals();
             app.configurePreviewFrameSlider();
             app.PlayButton.Enable = "on";
@@ -142,10 +143,10 @@ classdef projectMain < matlab.apps.AppBase
             app.applyListenerRotationAtStart();
         end
 
-        % Value changed function: SinusoidalSecondsPerCycleEditField
-        function SinusoidalSecondsPerCycleEditFieldValueChanged(app, ~)
-            app.audioManager.audioListener.sinusoidalSecondsPerCycle = ...
-                app.SinusoidalSecondsPerCycleEditField.Value;
+        % Value changed function: SinusoidalPeriodEditField
+        function SinusoidalPeriodEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.sinusoidalPeriodSeconds = ...
+                app.SinusoidalPeriodEditField.Value;
             app.applyListenerRotationAtStart();
         end
 
@@ -206,8 +207,8 @@ classdef projectMain < matlab.apps.AppBase
             app.SinusoidalOffsetEditFieldLabel.Enable = sinusoidalEnable;
             app.SinusoidalPhaseShiftEditField.Enable = sinusoidalEnable;
             app.SinusoidalPhaseShiftEditFieldLabel.Enable = sinusoidalEnable;
-            app.SinusoidalSecondsPerCycleEditField.Enable = sinusoidalEnable;
-            app.SinusoidalSecondsPerCycleEditFieldLabel.Enable = sinusoidalEnable;
+            app.SinusoidalPeriodEditField.Enable = sinusoidalEnable;
+            app.SinusoidalPeriodEditFieldLabel.Enable = sinusoidalEnable;
 
         end
 
@@ -483,26 +484,26 @@ classdef projectMain < matlab.apps.AppBase
             app.SinusoidalOffsetEditField.Value = rad2deg( ...
                 app.audioManager.audioListener.sinusoidalOffsetRad);
 
-            % Create SinusoidalSecondsPerCycleEditFieldLabel
-            app.SinusoidalSecondsPerCycleEditFieldLabel = uilabel( ...
+            % Create SinusoidalPeriodEditFieldLabel
+            app.SinusoidalPeriodEditFieldLabel = uilabel( ...
                 app.RotationModeButtonGroup);
-            app.SinusoidalSecondsPerCycleEditFieldLabel.HorizontalAlignment = 'right';
-            app.SinusoidalSecondsPerCycleEditFieldLabel.Position = [4 46 146 22];
-            app.SinusoidalSecondsPerCycleEditFieldLabel.Text = 'Sec per cycle';
+            app.SinusoidalPeriodEditFieldLabel.HorizontalAlignment = 'right';
+            app.SinusoidalPeriodEditFieldLabel.Position = [4 46 146 22];
+            app.SinusoidalPeriodEditFieldLabel.Text = 'Period (s)';
 
-            % Create SinusoidalSecondsPerCycleEditField
-            app.SinusoidalSecondsPerCycleEditField = uieditfield( ...
+            % Create SinusoidalPeriodEditField
+            app.SinusoidalPeriodEditField = uieditfield( ...
                 app.RotationModeButtonGroup, ...
                 'numeric');
-            app.SinusoidalSecondsPerCycleEditField.ValueChangedFcn = createCallbackFcn( ...
+            app.SinusoidalPeriodEditField.ValueChangedFcn = createCallbackFcn( ...
                 app, ...
-                @SinusoidalSecondsPerCycleEditFieldValueChanged, ...
+                @SinusoidalPeriodEditFieldValueChanged, ...
                 true);
-            app.SinusoidalSecondsPerCycleEditField.Limits = [0 Inf];
-            app.SinusoidalSecondsPerCycleEditField.LowerLimitInclusive = 'off';
-            app.SinusoidalSecondsPerCycleEditField.Position = [154 46 90 22];
-            app.SinusoidalSecondsPerCycleEditField.Value = ...
-                app.audioManager.audioListener.sinusoidalSecondsPerCycle;
+            app.SinusoidalPeriodEditField.Limits = [0 Inf];
+            app.SinusoidalPeriodEditField.LowerLimitInclusive = 'off';
+            app.SinusoidalPeriodEditField.Position = [154 46 90 22];
+            app.SinusoidalPeriodEditField.Value = ...
+                app.audioManager.audioListener.sinusoidalPeriodSeconds;
 
             % Create SinusoidalPhaseShiftEditFieldLabel
             app.SinusoidalPhaseShiftEditFieldLabel = uilabel( ...

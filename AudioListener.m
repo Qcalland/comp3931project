@@ -19,7 +19,7 @@ classdef AudioListener < handle
         sinusoidalAmplitudeRad (1, 1) double = pi / 4
         sinusoidalOffsetRad (1, 1) double = pi / 2
         sinusoidalPhaseShiftRad (1, 1) double = 0
-        sinusoidalSecondsPerCycle (1, 1) double {mustBePositive} = 4
+        sinusoidalPeriodSeconds (1, 1) double {mustBePositive} = 4
 
         leftEarVirtualPositionX (1, 1) double
         leftEarVirtualPositionY (1, 1) double
@@ -59,7 +59,7 @@ classdef AudioListener < handle
 
                     rotation = obj.sinusoidalOffsetRad ...
                         + obj.sinusoidalAmplitudeRad .* sin( ...
-                            2 * pi * timeSeconds / obj.sinusoidalSecondsPerCycle ...
+                            2 * pi * timeSeconds / obj.sinusoidalPeriodSeconds ...
                             + obj.sinusoidalPhaseShiftRad);
 
                 otherwise
