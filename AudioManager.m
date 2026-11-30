@@ -51,15 +51,33 @@ classdef AudioManager < handle
 
             audioSignals = zeros(1, obj.AUDIO_CHANNEL_COUNT);
 
+            useTimeVaryingRotation = obj.audioListener.rotationMode ~= "fixed";
+
             for emitterIndex = 1:emitterCount
 
                 currentEmitter = obj.audioEmitters(emitterIndex);
                 monoSignal = mean(currentEmitter.fileContents, 2);
                 volumeAdjustedSignal = monoSignal .* currentEmitter.volume;
-                attenuatedSignal = obj.attenuateAudio(currentEmitter, volumeAdjustedSignal);
-                delayedSignal = obj.generateDelayFilter(currentEmitter, attenuatedSignal);
-                crossfeedFactors = obj.getCrossfeedFactors(currentEmitter);
-                processedSignal = delayedSignal .* crossfeedFactors;
+
+                if useTimeVaryingRotation
+
+                    processedSignal = obj.renderTimeVaryingEmitter( ...
+                        currentEmitter, ...
+                        volumeAdjustedSignal);
+
+                else
+
+                    attenuatedSignal = obj.attenuateAudio( ...
+                        currentEmitter, ...
+                        volumeAdjustedSignal);
+                    delayedSignal = obj.generateDelayFilter( ...
+                        currentEmitter, ...
+                        attenuatedSignal);
+                    crossfeedFactors = obj.getCrossfeedFactors(currentEmitter);
+                    processedSignal = delayedSignal .* crossfeedFactors;
+
+                end
+
                 processedSignalLength = size(processedSignal, 1);
 
                 if size(audioSignals, 1) < processedSignalLength
@@ -109,10 +127,13 @@ classdef AudioManager < handle
 
             for channelIndex = 1:obj.AUDIO_CHANNEL_COUNT
 
-                outputStartIndex = delaySamples(channelIndex) + 1;
-                outputEndIndex = outputStartIndex + signalLength - 1;
-                result(outputStartIndex:outputEndIndex, channelIndex) = ...
-                    audioSignal(:, channelIndex);
+                delayFilter = zeros(delaySamples(channelIndex) + 1, 1);
+                delayFilter(end) = 1;
+                delayedChannel = conv( ...
+                    audioSignal(:, channelIndex), ...
+                    delayFilter);
+                result(1:size(delayedChannel, 1), channelIndex) = ...
+                    delayedChannel;
 
             end
 
@@ -121,39 +142,7 @@ classdef AudioManager < handle
         function result = getCrossfeedFactors(obj, emitter)
 
             listenerAngle = obj.audioListener.getAngleToAudioEmitter(emitter);
-            angleMagnitude = abs(listenerAngle);
-
-            if angleMagnitude <= obj.SIDE_ANGLE
-
-                interpolationFactor = angleMagnitude / obj.SIDE_ANGLE;
-                nearFactor = obj.FRONT_FACTOR ...
-                    + (obj.NEAR_SIDE_FACTOR - obj.FRONT_FACTOR) * interpolationFactor;
-                farFactor = obj.FRONT_FACTOR ...
-                    + (obj.FAR_SIDE_FACTOR - obj.FRONT_FACTOR) * interpolationFactor;
-
-            else
-
-                interpolationFactor = (angleMagnitude - obj.SIDE_ANGLE) / obj.SIDE_ANGLE;
-                nearFactor = obj.NEAR_SIDE_FACTOR ...
-                    + (obj.BACK_FACTOR - obj.NEAR_SIDE_FACTOR) * interpolationFactor;
-                farFactor = obj.FAR_SIDE_FACTOR ...
-                    + (obj.BACK_FACTOR - obj.FAR_SIDE_FACTOR) * interpolationFactor;
-
-            end
-
-            if listenerAngle > 0
-
-                result = [nearFactor, farFactor];
-
-            elseif listenerAngle < 0
-
-                result = [farFactor, nearFactor];
-
-            else
-
-                result = [nearFactor, nearFactor];
-
-            end
+            result = obj.crossfeedFactorsAtAngle(listenerAngle);
 
         end
 
@@ -183,6 +172,102 @@ classdef AudioManager < handle
                 obj.audioEmitters(emitterIndex).arrayIndex = emitterIndex;
 
             end
+
+        end
+
+    end
+
+    methods (Access = private)
+
+        function result = crossfeedFactorsAtAngle(obj, listenerAngle)
+
+            angleMagnitude = abs(listenerAngle);
+            frontSide = angleMagnitude <= obj.SIDE_ANGLE;
+            frontInterpolation = angleMagnitude ./ obj.SIDE_ANGLE;
+            backInterpolation = ...
+                (angleMagnitude - obj.SIDE_ANGLE) ./ obj.SIDE_ANGLE;
+            nearFront = obj.FRONT_FACTOR ...
+                + (obj.NEAR_SIDE_FACTOR - obj.FRONT_FACTOR) .* frontInterpolation;
+            farFront = obj.FRONT_FACTOR ...
+                + (obj.FAR_SIDE_FACTOR - obj.FRONT_FACTOR) .* frontInterpolation;
+            nearBack = obj.NEAR_SIDE_FACTOR ...
+                + (obj.BACK_FACTOR - obj.NEAR_SIDE_FACTOR) .* backInterpolation;
+            farBack = obj.FAR_SIDE_FACTOR ...
+                + (obj.BACK_FACTOR - obj.FAR_SIDE_FACTOR) .* backInterpolation;
+            nearFactor = nearFront .* frontSide + nearBack .* ~frontSide;
+            farFactor = farFront .* frontSide + farBack .* ~frontSide;
+            positiveAngle = listenerAngle > 0;
+            negativeAngle = listenerAngle < 0;
+            zeroAngle = ~(positiveAngle | negativeAngle);
+            leftFactor = nearFactor .* positiveAngle ...
+                + farFactor .* negativeAngle ...
+                + nearFactor .* zeroAngle;
+            rightFactor = farFactor .* positiveAngle ...
+                + nearFactor .* negativeAngle ...
+                + nearFactor .* zeroAngle;
+            result = [leftFactor(:), rightFactor(:)];
+
+        end
+
+        function processedSignal = renderTimeVaryingEmitter(obj, emitter, audioSignal)
+
+            listener = obj.audioListener;
+            audioSignal = audioSignal(:);
+            signalLength = size(audioSignal, 1);
+            centerDistance = hypot( ...
+                emitter.positionX - listener.centerPositionX, ...
+                emitter.positionY - listener.centerPositionY);
+            maxDistance = centerDistance + listener.earSpacing / 2;
+            maxDelaySamples = ceil(maxDistance / obj.speedOfSound * obj.fs) + 1;
+            outputLength = signalLength + maxDelaySamples;
+            timeSeconds = (0:outputLength - 1).' / obj.fs;
+            rotation = listener.rotationAtTime(timeSeconds);
+            distance = listener.distancesAtRotation(emitter, rotation);
+            attenuation = exp(-obj.attenuationRatePerMeter .* distance);
+            listenerAngle = listener.angleAtRotation(emitter, rotation);
+            gain = attenuation .* obj.crossfeedFactorsAtAngle(listenerAngle);
+            delaySamples = distance ./ obj.speedOfSound .* obj.fs;
+            processedSignal = zeros(outputLength, obj.AUDIO_CHANNEL_COUNT);
+            processedSignal(:, 1) = obj.applyVariableDelay( ...
+                audioSignal, ...
+                delaySamples(:, 1), ...
+                gain(:, 1));
+            processedSignal(:, 2) = obj.applyVariableDelay( ...
+                audioSignal, ...
+                delaySamples(:, 2), ...
+                gain(:, 2));
+
+        end
+
+        function channel = applyVariableDelay(~, audioSignal, delaySamples, gain)
+
+            signalLength = size(audioSignal, 1);
+            outputLength = size(delaySamples, 1);
+            sourceIndex = (1:outputLength).' - delaySamples;
+
+            if signalLength < 2
+
+                channel = zeros(outputLength, 1);
+
+                if signalLength == 1
+
+                    inRange = sourceIndex >= 1 & sourceIndex < 2;
+                    channel(inRange) = audioSignal(1);
+
+                end
+
+            else
+
+                channel = interp1( ...
+                    (1:signalLength).', ...
+                    audioSignal, ...
+                    sourceIndex, ...
+                    "linear", ...
+                    0);
+
+            end
+
+            channel = channel .* gain;
 
         end
 

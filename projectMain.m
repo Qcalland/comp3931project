@@ -6,11 +6,30 @@ classdef projectMain < matlab.apps.AppBase
         audioManager (1, 1) AudioManager = AudioManager()
 
         UIFigure                    matlab.ui.Figure
+        HeadRotationPanel           matlab.ui.container.Panel
         SimulationPanel             matlab.ui.container.Panel
         PlayButton                  matlab.ui.control.Button
         SimulateButton              matlab.ui.control.Button
+        PreviewFrameSlider          matlab.ui.control.Slider
+        PreviewFrameLabel           matlab.ui.control.Label
         HeadRotationEditField       matlab.ui.control.NumericEditField
         HeadRotationEditFieldLabel  matlab.ui.control.Label
+        RotationModeButtonGroup     matlab.ui.container.ButtonGroup
+        FixedRotationRadioButton    matlab.ui.control.RadioButton
+        FixedRateRadioButton        matlab.ui.control.RadioButton
+        SinusoidalRadioButton       matlab.ui.control.RadioButton
+        RotationRateEditField       matlab.ui.control.NumericEditField
+        RotationRateEditFieldLabel  matlab.ui.control.Label
+        FixedRateStartingRotationEditField matlab.ui.control.NumericEditField
+        FixedRateStartingRotationEditFieldLabel matlab.ui.control.Label
+        SinusoidalAmplitudeEditField matlab.ui.control.NumericEditField
+        SinusoidalAmplitudeEditFieldLabel matlab.ui.control.Label
+        SinusoidalOffsetEditField   matlab.ui.control.NumericEditField
+        SinusoidalOffsetEditFieldLabel matlab.ui.control.Label
+        SinusoidalPhaseShiftEditField matlab.ui.control.NumericEditField
+        SinusoidalPhaseShiftEditFieldLabel matlab.ui.control.Label
+        SinusoidalSecondsPerCycleEditField matlab.ui.control.NumericEditField
+        SinusoidalSecondsPerCycleEditFieldLabel matlab.ui.control.Label
         AttenuationRateEditField       matlab.ui.control.NumericEditField
         AttenuationRateEditFieldLabel  matlab.ui.control.Label
         SpeedofSoundEditField       matlab.ui.control.NumericEditField
@@ -31,7 +50,19 @@ classdef projectMain < matlab.apps.AppBase
         function SimulateButtonPushed(app, ~)
             app.PlayButton.Enable = "off";
             app.audioManager.calculateAudioSignals();
+            app.configurePreviewFrameSlider();
             app.PlayButton.Enable = "on";
+        end
+
+        % Value changed function: PreviewFrameSlider
+        function PreviewFrameSliderValueChanged(app, ~)
+
+            frameTimes = app.PreviewFrameSlider.MajorTicks;
+            [~, frameIndex] = min(abs( ...
+                frameTimes - app.PreviewFrameSlider.Value));
+            app.PreviewFrameSlider.Value = frameTimes(frameIndex);
+            app.updatePreviewFrame(frameTimes(frameIndex));
+
         end
 
         % Button pushed function: PlayButton
@@ -45,12 +76,153 @@ classdef projectMain < matlab.apps.AppBase
             app.audioManager.playSound();
         end
 
+        % Selection changed function: RotationModeButtonGroup
+        function RotationModeButtonGroupSelectionChanged(app, event)
+
+            selectedButton = event.NewValue;
+
+            if selectedButton == app.FixedRotationRadioButton
+
+                app.audioManager.audioListener.rotationMode = "fixed";
+
+            elseif selectedButton == app.FixedRateRadioButton
+
+                app.audioManager.audioListener.rotationMode = "fixedRate";
+
+            else
+
+                app.audioManager.audioListener.rotationMode = "sinusoidal";
+
+            end
+
+            app.updateRotationFieldEnable();
+            app.applyListenerRotationAtStart();
+
+        end
+
         % Value changed function: HeadRotationEditField
         function HeadRotationEditFieldValueChanged(app, ~)
-            app.audioManager.audioListener.headRotationRad = ...
+            app.audioManager.audioListener.fixedRotationRad = ...
                 deg2rad(app.HeadRotationEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: RotationRateEditField
+        function RotationRateEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.rotationRateRadPerSec = ...
+                deg2rad(app.RotationRateEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: FixedRateStartingRotationEditField
+        function FixedRateStartingRotationEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.fixedRateStartingRotationRad = ...
+                deg2rad(app.FixedRateStartingRotationEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: SinusoidalAmplitudeEditField
+        function SinusoidalAmplitudeEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.sinusoidalAmplitudeRad = ...
+                deg2rad(app.SinusoidalAmplitudeEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: SinusoidalOffsetEditField
+        function SinusoidalOffsetEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.sinusoidalOffsetRad = ...
+                deg2rad(app.SinusoidalOffsetEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: SinusoidalPhaseShiftEditField
+        function SinusoidalPhaseShiftEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.sinusoidalPhaseShiftRad = ...
+                deg2rad(app.SinusoidalPhaseShiftEditField.Value);
+            app.applyListenerRotationAtStart();
+        end
+
+        % Value changed function: SinusoidalSecondsPerCycleEditField
+        function SinusoidalSecondsPerCycleEditFieldValueChanged(app, ~)
+            app.audioManager.audioListener.sinusoidalSecondsPerCycle = ...
+                app.SinusoidalSecondsPerCycleEditField.Value;
+            app.applyListenerRotationAtStart();
+        end
+
+        function applyListenerRotationAtStart(app)
+
+            app.audioManager.audioListener.headRotationRad = ...
+                app.audioManager.audioListener.rotationAtTime(0);
             app.audioManager.audioListener.updateEarPositions();
             app.AudioConfigurationChanged();
+
+        end
+
+        function configurePreviewFrameSlider(app)
+
+            frameCount = 8;
+            lastFrameTime = ...
+                (size(app.audioManager.audioOutput, 1) - 1) / app.audioManager.fs;
+            frameTimes = linspace(0, lastFrameTime, frameCount);
+            frameLabels = repmat({''}, 1, frameCount);
+            frameLabels{1} = '0s';
+            frameLabels{frameCount} = sprintf('%.2fs', lastFrameTime);
+            app.PreviewFrameSlider.Limits = [0 lastFrameTime];
+            app.PreviewFrameSlider.MajorTicks = frameTimes;
+            app.PreviewFrameSlider.MajorTickLabels = frameLabels;
+            app.PreviewFrameSlider.MinorTicks = [];
+            app.PreviewFrameSlider.Value = 0;
+            app.PreviewFrameSlider.Enable = "on";
+            app.updatePreviewFrame(0);
+
+        end
+
+        function updatePreviewFrame(app, timeSeconds)
+
+            app.audioManager.audioListener.headRotationRad = ...
+                app.audioManager.audioListener.rotationAtTime(timeSeconds);
+            app.audioManager.audioListener.updateEarPositions();
+            app.PositionsChart.refresh();
+
+        end
+
+        function updateRotationFieldEnable(app)
+
+            fixedEnable = app.rotationControlEnable( ...
+                app.FixedRotationRadioButton.Value);
+            rateEnable = app.rotationControlEnable( ...
+                app.FixedRateRadioButton.Value);
+            sinusoidalEnable = app.rotationControlEnable( ...
+                app.SinusoidalRadioButton.Value);
+            app.HeadRotationEditField.Enable = fixedEnable;
+            app.HeadRotationEditFieldLabel.Enable = fixedEnable;
+            app.RotationRateEditField.Enable = rateEnable;
+            app.RotationRateEditFieldLabel.Enable = rateEnable;
+            app.FixedRateStartingRotationEditField.Enable = rateEnable;
+            app.FixedRateStartingRotationEditFieldLabel.Enable = rateEnable;
+            app.SinusoidalAmplitudeEditField.Enable = sinusoidalEnable;
+            app.SinusoidalAmplitudeEditFieldLabel.Enable = sinusoidalEnable;
+            app.SinusoidalOffsetEditField.Enable = sinusoidalEnable;
+            app.SinusoidalOffsetEditFieldLabel.Enable = sinusoidalEnable;
+            app.SinusoidalPhaseShiftEditField.Enable = sinusoidalEnable;
+            app.SinusoidalPhaseShiftEditFieldLabel.Enable = sinusoidalEnable;
+            app.SinusoidalSecondsPerCycleEditField.Enable = sinusoidalEnable;
+            app.SinusoidalSecondsPerCycleEditFieldLabel.Enable = sinusoidalEnable;
+
+        end
+
+        function enableState = rotationControlEnable(~, isEnabled)
+
+            if isEnabled
+
+                enableState = "on";
+
+            else
+
+                enableState = "off";
+
+            end
+
         end
 
         % Value changed function: SpeedofSoundEditField
@@ -109,6 +281,7 @@ classdef projectMain < matlab.apps.AppBase
 
         function AudioConfigurationChanged(app)
             app.PlayButton.Enable = "off";
+            app.PreviewFrameSlider.Enable = "off";
             app.PositionsChart.refresh();
         end
 
@@ -185,15 +358,180 @@ classdef projectMain < matlab.apps.AppBase
             app.AddEmitterButton.Text = 'Add Emitter';
             app.createAudioEmitterComponent(app.audioManager.audioEmitters(1));
 
+            % Create HeadRotationPanel
+            app.HeadRotationPanel = uipanel(app.UIFigure);
+            app.HeadRotationPanel.Title = 'Head Rotation';
+            app.HeadRotationPanel.Position = [684 319 268 318];
+
+            % Create RotationModeButtonGroup
+            app.RotationModeButtonGroup = uibuttongroup(app.HeadRotationPanel);
+            app.RotationModeButtonGroup.BorderType = 'none';
+            app.RotationModeButtonGroup.Position = [8 8 252 280];
+
+            % Create FixedRotationRadioButton
+            app.FixedRotationRadioButton = uiradiobutton(app.RotationModeButtonGroup);
+            app.FixedRotationRadioButton.Text = 'Fixed';
+            app.FixedRotationRadioButton.Position = [4 254 240 22];
+            app.FixedRotationRadioButton.Value = true;
+
+            % Create HeadRotationEditFieldLabel
+            app.HeadRotationEditFieldLabel = uilabel(app.RotationModeButtonGroup);
+            app.HeadRotationEditFieldLabel.HorizontalAlignment = 'right';
+            app.HeadRotationEditFieldLabel.Position = [4 228 146 22];
+            app.HeadRotationEditFieldLabel.Text = 'Head Rotation (deg)';
+
+            % Create HeadRotationEditField
+            app.HeadRotationEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.HeadRotationEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @HeadRotationEditFieldValueChanged, ...
+                true);
+            app.HeadRotationEditField.Position = [154 228 90 22];
+            app.HeadRotationEditField.Value = ...
+                rad2deg(app.audioManager.audioListener.fixedRotationRad);
+
+            % Create FixedRateRadioButton
+            app.FixedRateRadioButton = uiradiobutton(app.RotationModeButtonGroup);
+            app.FixedRateRadioButton.Text = 'Fixed rotation rate';
+            app.FixedRateRadioButton.Position = [4 200 240 22];
+
+            % Create RotationRateEditFieldLabel
+            app.RotationRateEditFieldLabel = uilabel(app.RotationModeButtonGroup);
+            app.RotationRateEditFieldLabel.HorizontalAlignment = 'right';
+            app.RotationRateEditFieldLabel.Position = [4 174 146 22];
+            app.RotationRateEditFieldLabel.Text = 'Rotation Rate (deg/s)';
+
+            % Create RotationRateEditField
+            app.RotationRateEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.RotationRateEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @RotationRateEditFieldValueChanged, ...
+                true);
+            app.RotationRateEditField.Position = [154 174 90 22];
+            app.RotationRateEditField.Value = ...
+                rad2deg(app.audioManager.audioListener.rotationRateRadPerSec);
+
+            % Create FixedRateStartingRotationEditFieldLabel
+            app.FixedRateStartingRotationEditFieldLabel = uilabel( ...
+                app.RotationModeButtonGroup);
+            app.FixedRateStartingRotationEditFieldLabel.HorizontalAlignment = 'right';
+            app.FixedRateStartingRotationEditFieldLabel.Position = [4 148 146 22];
+            app.FixedRateStartingRotationEditFieldLabel.Text = ...
+                'Starting Rotation (deg)';
+
+            % Create FixedRateStartingRotationEditField
+            app.FixedRateStartingRotationEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.FixedRateStartingRotationEditField.ValueChangedFcn = ...
+                createCallbackFcn( ...
+                    app, ...
+                    @FixedRateStartingRotationEditFieldValueChanged, ...
+                    true);
+            app.FixedRateStartingRotationEditField.Position = [154 148 90 22];
+            app.FixedRateStartingRotationEditField.Value = rad2deg( ...
+                app.audioManager.audioListener.fixedRateStartingRotationRad);
+
+            % Create SinusoidalRadioButton
+            app.SinusoidalRadioButton = uiradiobutton(app.RotationModeButtonGroup);
+            app.SinusoidalRadioButton.Text = 'Sinusoidal';
+            app.SinusoidalRadioButton.Position = [4 120 240 22];
+            app.RotationModeButtonGroup.SelectionChangedFcn = createCallbackFcn( ...
+                app, ...
+                @RotationModeButtonGroupSelectionChanged, ...
+                true);
+
+            % Create SinusoidalAmplitudeEditFieldLabel
+            app.SinusoidalAmplitudeEditFieldLabel = uilabel( ...
+                app.RotationModeButtonGroup);
+            app.SinusoidalAmplitudeEditFieldLabel.HorizontalAlignment = 'right';
+            app.SinusoidalAmplitudeEditFieldLabel.Position = [4 94 146 22];
+            app.SinusoidalAmplitudeEditFieldLabel.Text = 'Amplitude (deg)';
+
+            % Create SinusoidalAmplitudeEditField
+            app.SinusoidalAmplitudeEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.SinusoidalAmplitudeEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @SinusoidalAmplitudeEditFieldValueChanged, ...
+                true);
+            app.SinusoidalAmplitudeEditField.Position = [154 94 90 22];
+            app.SinusoidalAmplitudeEditField.Value = rad2deg( ...
+                app.audioManager.audioListener.sinusoidalAmplitudeRad);
+
+            % Create SinusoidalOffsetEditFieldLabel
+            app.SinusoidalOffsetEditFieldLabel = uilabel( ...
+                app.RotationModeButtonGroup);
+            app.SinusoidalOffsetEditFieldLabel.HorizontalAlignment = 'right';
+            app.SinusoidalOffsetEditFieldLabel.Position = [4 70 146 22];
+            app.SinusoidalOffsetEditFieldLabel.Text = 'Offset (deg)';
+
+            % Create SinusoidalOffsetEditField
+            app.SinusoidalOffsetEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.SinusoidalOffsetEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @SinusoidalOffsetEditFieldValueChanged, ...
+                true);
+            app.SinusoidalOffsetEditField.Position = [154 70 90 22];
+            app.SinusoidalOffsetEditField.Value = rad2deg( ...
+                app.audioManager.audioListener.sinusoidalOffsetRad);
+
+            % Create SinusoidalSecondsPerCycleEditFieldLabel
+            app.SinusoidalSecondsPerCycleEditFieldLabel = uilabel( ...
+                app.RotationModeButtonGroup);
+            app.SinusoidalSecondsPerCycleEditFieldLabel.HorizontalAlignment = 'right';
+            app.SinusoidalSecondsPerCycleEditFieldLabel.Position = [4 46 146 22];
+            app.SinusoidalSecondsPerCycleEditFieldLabel.Text = 'Sec per cycle';
+
+            % Create SinusoidalSecondsPerCycleEditField
+            app.SinusoidalSecondsPerCycleEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.SinusoidalSecondsPerCycleEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @SinusoidalSecondsPerCycleEditFieldValueChanged, ...
+                true);
+            app.SinusoidalSecondsPerCycleEditField.Limits = [0 Inf];
+            app.SinusoidalSecondsPerCycleEditField.LowerLimitInclusive = 'off';
+            app.SinusoidalSecondsPerCycleEditField.Position = [154 46 90 22];
+            app.SinusoidalSecondsPerCycleEditField.Value = ...
+                app.audioManager.audioListener.sinusoidalSecondsPerCycle;
+
+            % Create SinusoidalPhaseShiftEditFieldLabel
+            app.SinusoidalPhaseShiftEditFieldLabel = uilabel( ...
+                app.RotationModeButtonGroup);
+            app.SinusoidalPhaseShiftEditFieldLabel.HorizontalAlignment = 'right';
+            app.SinusoidalPhaseShiftEditFieldLabel.Position = [4 22 146 22];
+            app.SinusoidalPhaseShiftEditFieldLabel.Text = 'Phase Shift (deg)';
+
+            % Create SinusoidalPhaseShiftEditField
+            app.SinusoidalPhaseShiftEditField = uieditfield( ...
+                app.RotationModeButtonGroup, ...
+                'numeric');
+            app.SinusoidalPhaseShiftEditField.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @SinusoidalPhaseShiftEditFieldValueChanged, ...
+                true);
+            app.SinusoidalPhaseShiftEditField.Position = [154 22 90 22];
+            app.SinusoidalPhaseShiftEditField.Value = rad2deg( ...
+                app.audioManager.audioListener.sinusoidalPhaseShiftRad);
+
             % Create SimulationPanel
             app.SimulationPanel = uipanel(app.UIFigure);
             app.SimulationPanel.Title = 'Simulation';
-            app.SimulationPanel.Position = [684 1 268 636];
+            app.SimulationPanel.Position = [684 1 268 318];
 
             % Create AttenuationRateEditFieldLabel
             app.AttenuationRateEditFieldLabel = uilabel(app.SimulationPanel);
             app.AttenuationRateEditFieldLabel.HorizontalAlignment = 'right';
-            app.AttenuationRateEditFieldLabel.Position = [5 584 170 22];
+            app.AttenuationRateEditFieldLabel.Position = [5 260 170 22];
             app.AttenuationRateEditFieldLabel.Text = ...
                 'Attenuation Rate (per meter)';
 
@@ -207,47 +545,55 @@ classdef projectMain < matlab.apps.AppBase
                     @AttenuationRateEditFieldValueChanged, ...
                     true);
             app.AttenuationRateEditField.Limits = [0 Inf];
-            app.AttenuationRateEditField.Position = [181 584 73 22];
+            app.AttenuationRateEditField.Position = [181 260 73 22];
             app.AttenuationRateEditField.Value = ...
                 app.audioManager.attenuationRatePerMeter;
 
             % Create SpeedofSoundEditFieldLabel
             app.SpeedofSoundEditFieldLabel = uilabel(app.SimulationPanel);
             app.SpeedofSoundEditFieldLabel.HorizontalAlignment = 'right';
-            app.SpeedofSoundEditFieldLabel.Position = [10 551 135 22];
+            app.SpeedofSoundEditFieldLabel.Position = [10 230 135 22];
             app.SpeedofSoundEditFieldLabel.Text = 'Speed of Sound (m/s)';
 
             % Create SpeedofSoundEditField
             app.SpeedofSoundEditField = uieditfield(app.SimulationPanel, 'numeric');
             app.SpeedofSoundEditField.ValueChangedFcn = createCallbackFcn(app, @SpeedofSoundEditFieldValueChanged, true);
-            app.SpeedofSoundEditField.Position = [151 551 103 22];
+            app.SpeedofSoundEditField.Position = [151 230 103 22];
             app.SpeedofSoundEditField.Value = app.audioManager.speedOfSound;
 
-            % Create HeadRotationEditFieldLabel
-            app.HeadRotationEditFieldLabel = uilabel(app.SimulationPanel);
-            app.HeadRotationEditFieldLabel.HorizontalAlignment = 'right';
-            app.HeadRotationEditFieldLabel.Position = [10 518 135 22];
-            app.HeadRotationEditFieldLabel.Text = 'Head Rotation (deg)';
+            % Create PreviewFrameLabel
+            app.PreviewFrameLabel = uilabel(app.SimulationPanel);
+            app.PreviewFrameLabel.HorizontalAlignment = 'center';
+            app.PreviewFrameLabel.Position = [15 190 239 22];
+            app.PreviewFrameLabel.Text = 'Preview Frame';
 
-            % Create HeadRotationEditField
-            app.HeadRotationEditField = uieditfield(app.SimulationPanel, 'numeric');
-            app.HeadRotationEditField.ValueChangedFcn = createCallbackFcn(app, @HeadRotationEditFieldValueChanged, true);
-            app.HeadRotationEditField.Position = [151 518 103 22];
-            app.HeadRotationEditField.Value = ...
-                rad2deg(app.audioManager.audioListener.headRotationRad);
+            % Create PreviewFrameSlider
+            app.PreviewFrameSlider = uislider(app.SimulationPanel);
+            app.PreviewFrameSlider.ValueChangedFcn = createCallbackFcn( ...
+                app, ...
+                @PreviewFrameSliderValueChanged, ...
+                true);
+            app.PreviewFrameSlider.Limits = [0 1];
+            app.PreviewFrameSlider.MajorTicks = linspace(0, 1, 8);
+            app.PreviewFrameSlider.MajorTickLabels = ...
+                {'0s', '', '', '', '', '', '', ''};
+            app.PreviewFrameSlider.MinorTicks = [];
+            app.PreviewFrameSlider.Position = [15 170 239 3];
+            app.PreviewFrameSlider.Enable = 'off';
 
             % Create SimulateButton
             app.SimulateButton = uibutton(app.SimulationPanel, 'push');
             app.SimulateButton.ButtonPushedFcn = createCallbackFcn(app, @SimulateButtonPushed, true);
-            app.SimulateButton.Position = [15 481 100 22];
+            app.SimulateButton.Position = [15 120 100 22];
             app.SimulateButton.Text = 'Simulate';
 
             % Create PlayButton
             app.PlayButton = uibutton(app.SimulationPanel, 'push');
             app.PlayButton.ButtonPushedFcn = createCallbackFcn(app, @PlayButtonPushed, true);
-            app.PlayButton.Position = [124 481 130 22];
+            app.PlayButton.Position = [124 120 130 22];
             app.PlayButton.Text = 'Play';
             app.PlayButton.Enable = 'off';
+            app.updateRotationFieldEnable();
 
             % Show the figure after all components are created
             app.UIFigure.Visible = 'on';
