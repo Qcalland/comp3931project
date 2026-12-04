@@ -84,9 +84,7 @@ classdef AudioEmitterComp < matlab.ui.componentcontainer.ComponentContainer
 
         function attachListeners(comp)
             
-            comp.AudioEmitterListeners = [
-                listener(comp.audioEmitter, "filePath", "PostSet", @(src, evt)update(comp))
-            ];
+            comp.AudioEmitterListeners = [listener(comp.audioEmitter, "filePath", "PostSet", @(src, evt)update(comp))];
 
         end
         

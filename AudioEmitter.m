@@ -8,9 +8,11 @@ classdef AudioEmitter < handle
         volume (1, 1) double
         filePath (1, 1) string
         fileName (1, 1) string
-        fileContents double
         sampleRate (1, 1) double
         arrayIndex (1, 1) int8
+        
+        fileContents double
+        
     end
 
     methods

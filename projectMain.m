@@ -10,6 +10,12 @@ classdef projectMain < matlab.apps.AppBase
         SimulationPanel             matlab.ui.container.Panel
         PlayButton                  matlab.ui.control.Button
         SimulateButton              matlab.ui.control.Button
+        ExportButton                matlab.ui.control.Button
+        OutputFileNameEditField     matlab.ui.control.EditField
+        OutputFileNameLabel         matlab.ui.control.Label
+        BrowseButton                matlab.ui.control.Button
+        OutputFolderEditField       matlab.ui.control.EditField
+        OutputFolderLabel           matlab.ui.control.Label
         PreviewFrameSlider          matlab.ui.control.Slider
         PreviewFrameLabel           matlab.ui.control.Label
         HeadRotationEditField       matlab.ui.control.NumericEditField
@@ -43,16 +49,26 @@ classdef projectMain < matlab.apps.AppBase
         PositionsChart             AudioMapChart
     end
 
+    properties (Access = private)
+
+        isOutputSimulated (1, 1) logical = false
+
+    end
+
     % Callbacks that handle component events
     methods (Access = private)
 
         % Button pushed function: SimulateButton
         function SimulateButtonPushed(app, ~)
             app.PlayButton.Enable = "off";
+            app.ExportButton.Enable = "off";
+            app.isOutputSimulated = false;
             app.updatePreviewFrame(0);
             app.audioManager.calculateAudioSignals();
             app.configurePreviewFrameSlider();
             app.PlayButton.Enable = "on";
+            app.ExportButton.Enable = "on";
+            app.isOutputSimulated = true;
         end
 
         % Value changed function: PreviewFrameSlider
@@ -75,6 +91,122 @@ classdef projectMain < matlab.apps.AppBase
             end
 
             app.audioManager.playSound();
+        end
+
+        % Button pushed function: BrowseButton
+        function BrowseButtonPushed(app, ~)
+
+            startFolder = app.OutputFolderEditField.Value;
+
+            if ~isfolder(startFolder)
+
+                startFolder = pwd;
+
+            end
+
+            selectedFolder = uigetdir(startFolder, "Select Output Folder");
+
+            if isequal(selectedFolder, 0)
+
+                return;
+
+            end
+
+            app.OutputFolderEditField.Value = selectedFolder;
+
+        end
+
+        % Button pushed function: ExportButton
+        function ExportButtonPushed(app, ~)
+
+            outputFolder = strtrim(string(app.OutputFolderEditField.Value));
+            enteredFileName = strtrim(string( ...
+                app.OutputFileNameEditField.Value));
+
+            if ~app.isOutputSimulated
+
+                uialert( ...
+                    app.UIFigure, ...
+                    "Simulate the output before exporting it.", ...
+                    "Output Not Simulated");
+                return;
+
+            end
+
+            if strlength(outputFolder) == 0 || ~isfolder(outputFolder)
+
+                uialert( ...
+                    app.UIFigure, ...
+                    "Select a valid output folder.", ...
+                    "Invalid Output Folder");
+                return;
+
+            end
+
+            if strlength(enteredFileName) == 0
+
+                uialert( ...
+                    app.UIFigure, ...
+                    "Enter a file name.", ...
+                    "Invalid File Name");
+                return;
+
+            end
+
+            [fileFolder, fileName, ~] = fileparts(enteredFileName);
+
+            if strlength(fileFolder) > 0 || strlength(fileName) == 0
+
+                uialert( ...
+                    app.UIFigure, ...
+                    "Enter a file name without a folder path.", ...
+                    "Invalid File Name");
+                return;
+
+            end
+
+            outputFilePath = fullfile(outputFolder, fileName + ".mp3");
+
+            if isfile(outputFilePath)
+
+                overwriteChoice = uiconfirm( ...
+                    app.UIFigure, ...
+                    "The selected file already exists. Overwrite it?", ...
+                    "Overwrite File", ...
+                    "Options", ["Overwrite", "Cancel"], ...
+                    "DefaultOption", 2, ...
+                    "CancelOption", 2);
+
+                if overwriteChoice ~= "Overwrite"
+
+                    return;
+
+                end
+
+            end
+
+            try
+
+                audiowrite( ...
+                    outputFilePath, ...
+                    app.audioManager.audioOutput, ...
+                    app.audioManager.fs);
+                uialert( ...
+                    app.UIFigure, ...
+                    "The MP3 file was exported successfully.", ...
+                    "Export Complete", ...
+                    "Icon", "success");
+
+            catch exportError
+
+                uialert( ...
+                    app.UIFigure, ...
+                    exportError.message, ...
+                    "Export Failed", ...
+                    "Icon", "error");
+
+            end
+
         end
 
         % Selection changed function: RotationModeButtonGroup
@@ -161,7 +293,7 @@ classdef projectMain < matlab.apps.AppBase
 
         function configurePreviewFrameSlider(app)
 
-            frameCount = 8;
+            frameCount = 20;
             lastFrameTime = ...
                 (size(app.audioManager.audioOutput, 1) - 1) / app.audioManager.fs;
             frameTimes = linspace(0, lastFrameTime, frameCount);
@@ -282,7 +414,9 @@ classdef projectMain < matlab.apps.AppBase
 
         function AudioConfigurationChanged(app)
             app.PlayButton.Enable = "off";
+            app.ExportButton.Enable = "off";
             app.PreviewFrameSlider.Enable = "off";
+            app.isOutputSimulated = false;
             app.PositionsChart.refresh();
         end
 
@@ -575,9 +709,9 @@ classdef projectMain < matlab.apps.AppBase
                 @PreviewFrameSliderValueChanged, ...
                 true);
             app.PreviewFrameSlider.Limits = [0 1];
-            app.PreviewFrameSlider.MajorTicks = linspace(0, 1, 8);
+            app.PreviewFrameSlider.MajorTicks = linspace(0, 1, 20);
             app.PreviewFrameSlider.MajorTickLabels = ...
-                {'0s', '', '', '', '', '', '', ''};
+                {'0s', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
             app.PreviewFrameSlider.MinorTicks = [];
             app.PreviewFrameSlider.Position = [15 170 239 3];
             app.PreviewFrameSlider.Enable = 'off';
@@ -594,6 +728,49 @@ classdef projectMain < matlab.apps.AppBase
             app.PlayButton.Position = [124 120 130 22];
             app.PlayButton.Text = 'Play';
             app.PlayButton.Enable = 'off';
+
+            % Create OutputFolderLabel
+            app.OutputFolderLabel = uilabel(app.SimulationPanel);
+            app.OutputFolderLabel.Position = [15 90 239 22];
+            app.OutputFolderLabel.Text = 'Output Folder';
+
+            % Create OutputFolderEditField
+            app.OutputFolderEditField = uieditfield( ...
+                app.SimulationPanel, ...
+                'text');
+            app.OutputFolderEditField.Position = [15 68 180 22];
+            app.OutputFolderEditField.Value = pwd;
+
+            % Create BrowseButton
+            app.BrowseButton = uibutton(app.SimulationPanel, 'push');
+            app.BrowseButton.ButtonPushedFcn = createCallbackFcn( ...
+                app, ...
+                @BrowseButtonPushed, ...
+                true);
+            app.BrowseButton.Position = [200 68 54 22];
+            app.BrowseButton.Text = 'Browse';
+
+            % Create OutputFileNameLabel
+            app.OutputFileNameLabel = uilabel(app.SimulationPanel);
+            app.OutputFileNameLabel.Position = [15 40 239 22];
+            app.OutputFileNameLabel.Text = 'File Name';
+
+            % Create OutputFileNameEditField
+            app.OutputFileNameEditField = uieditfield( ...
+                app.SimulationPanel, ...
+                'text');
+            app.OutputFileNameEditField.Position = [15 18 130 22];
+            app.OutputFileNameEditField.Value = 'output';
+
+            % Create ExportButton
+            app.ExportButton = uibutton(app.SimulationPanel, 'push');
+            app.ExportButton.ButtonPushedFcn = createCallbackFcn( ...
+                app, ...
+                @ExportButtonPushed, ...
+                true);
+            app.ExportButton.Position = [151 18 103 22];
+            app.ExportButton.Text = 'Export MP3';
+            app.ExportButton.Enable = 'off';
             app.updateRotationFieldEnable();
 
             % Show the figure after all components are created
@@ -624,6 +801,8 @@ classdef projectMain < matlab.apps.AppBase
         function delete(app)
 
             app.audioManager.resetAudioEmitters();
+
+            clear sound;
 
             % Delete UIFigure when app is deleted
             delete(app.UIFigure)

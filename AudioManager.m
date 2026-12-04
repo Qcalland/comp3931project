@@ -11,9 +11,10 @@ classdef AudioManager < handle
         FRONT_FACTOR = 0.75
         NEAR_SIDE_FACTOR = 1.0
         FAR_SIDE_FACTOR = 0.1
-        BACK_FACTOR = 0.4
+        BACK_FACTOR = 0.2
         SIDE_ANGLE = pi / 2
         AUDIO_CHANNEL_COUNT = 2
+        MAX_OUTPUT_AMPLITUDE = 1.0
 
     end
 
@@ -93,7 +94,7 @@ classdef AudioManager < handle
 
             peakAmplitude = max(abs(audioSignals), [], "all");
 
-            if peakAmplitude > 0
+            if peakAmplitude > obj.MAX_OUTPUT_AMPLITUDE
 
                 audioSignals = audioSignals ./ peakAmplitude;
 
@@ -104,6 +105,8 @@ classdef AudioManager < handle
         end
 
         function playSound(obj)
+
+            clear sound;
 
             sound(obj.audioOutput, obj.fs);
 
@@ -228,14 +231,9 @@ classdef AudioManager < handle
             gain = attenuation .* obj.crossfeedFactorsAtAngle(listenerAngle);
             delaySamples = distance ./ obj.speedOfSound .* obj.fs;
             processedSignal = zeros(outputLength, obj.AUDIO_CHANNEL_COUNT);
-            processedSignal(:, 1) = obj.applyVariableDelay( ...
-                audioSignal, ...
-                delaySamples(:, 1), ...
-                gain(:, 1));
-            processedSignal(:, 2) = obj.applyVariableDelay( ...
-                audioSignal, ...
-                delaySamples(:, 2), ...
-                gain(:, 2));
+
+            processedSignal(:, 1) = obj.applyVariableDelay(audioSignal, delaySamples(:, 1), gain(:, 1));
+            processedSignal(:, 2) = obj.applyVariableDelay(audioSignal, delaySamples(:, 2), gain(:, 2));
 
         end
 
@@ -258,12 +256,7 @@ classdef AudioManager < handle
 
             else
 
-                channel = interp1( ...
-                    (1:signalLength).', ...
-                    audioSignal, ...
-                    sourceIndex, ...
-                    "linear", ...
-                    0);
+                channel = interp1((1:signalLength).', audioSignal, sourceIndex, "linear", 0);
 
             end
 
