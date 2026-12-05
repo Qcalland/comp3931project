@@ -1,0 +1,3 @@
+To run the source code.
+Clone the repo into your MATLAB folder or otherwise include the repo in MATLAB's path.
+Ensure that all class files are in a folder that is included in MATLAB's path then run projectMain.m
